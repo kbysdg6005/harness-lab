@@ -28,10 +28,8 @@ jobs:
           node --check static/app.js
           node --check lessons/partsmap.js
 
-      - name: ダミーLLM・ダミー claude・.env を用意
+      - name: ダミー claude と .env を用意
         run: |
-          Start-Process py -ArgumentList '-3','ci/fake_llm.py','9100' -NoNewWindow `
-            -RedirectStandardOutput fake_llm.log -RedirectStandardError fake_llm.err.log
           # npm 版と同じ .cmd 経由で呼ばれる claude（日本語の stdin が崩れないかも見る）
           $py = py -3 -c "import sys; print(sys.executable)"
           $dir = Join-Path $env:RUNNER_TEMP 'fakeclaude'
@@ -47,20 +45,22 @@ jobs:
           ) | Set-Content -Encoding utf8 .env
           Get-Content .env
 
-      - name: start.bat を起動（venv 作成・requirements 導入・app.py 起動まで本物の手順）
-        run: |
-          New-Item -ItemType File empty.txt | Out-Null
-          Start-Process cmd.exe -ArgumentList '/c','start.bat' -NoNewWindow `
-            -RedirectStandardInput empty.txt -RedirectStandardOutput start.log -RedirectStandardError start.err.log
-
       - name: テスト用ライブラリを導入
         run: py -3 -m pip install -q --disable-pip-version-check -r requirements.txt pytest playwright
 
       - name: 単体テスト（claude 探索・設定なしの挙動・steps.json と教材の整合・.bat 検査）
         run: py -3 -m pytest -q tests
 
-      - name: スモークテスト（生成→実行→プロキシ経由トレース→質問→学習ログ、Edge で画面）
-        run: py -3 ci/smoke.py --base http://127.0.0.1:8000 --wait 300 --browser msedge
+      # バックグラウンドのプロセスはステップの終わりで止められるので、起動とスモークは同じステップで行う
+      - name: start.bat を起動してスモークテスト（生成→実行→プロキシ経由トレース→質問→学習ログ、Edge で画面）
+        run: |
+          Start-Process py -ArgumentList '-3','ci/fake_llm.py','9100' -NoNewWindow `
+            -RedirectStandardOutput fake_llm.log -RedirectStandardError fake_llm.err.log
+          # venv 作成・requirements 導入・app.py 起動まで start.bat の本物の手順
+          New-Item -ItemType File empty.txt | Out-Null
+          Start-Process cmd.exe -ArgumentList '/c','start.bat' -NoNewWindow `
+            -RedirectStandardInput empty.txt -RedirectStandardOutput start.log -RedirectStandardError start.err.log
+          py -3 ci/smoke.py --base http://127.0.0.1:8000 --wait 400 --browser msedge
 
       - name: ログ
         if: always()
