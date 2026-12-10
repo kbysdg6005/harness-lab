@@ -1,0 +1,78 @@
+# daigo さんが PC で動かす前に見つけられる不具合をここで潰す。実キーは使わない（ダミーLLM・ダミー claude）
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Python の確認（start.bat と同じ py -3）
+        run: py -3 --version
+
+      - name: .bat の検査（ASCII のみ・CRLF・行末 ^ なし）
+        run: py -3 ci/check_bat.py
+
+      - name: JS の構文チェック
+        run: |
+          node --check static/app.js
+          node --check lessons/partsmap.js
+
+      - name: ダミー claude と .env を用意
+        run: |
+          # npm 版と同じ .cmd 経由で呼ばれる claude（日本語の stdin が崩れないかも見る）
+          $py = py -3 -c "import sys; print(sys.executable)"
+          $dir = Join-Path $env:RUNNER_TEMP 'fakeclaude'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Set-Content -Encoding ascii (Join-Path $dir 'claude.cmd') "@`"$py`" `"$pwd\ci\fake_claude.py`" %*"
+          @(
+            'LLM_BASE_URL=http://127.0.0.1:9100/v1'
+            'LLM_MODEL=fake'
+            'LLM_API_KEY=ci-dummy-key'
+            "CLAUDE_PATH=$dir\claude.cmd"
+            'OPEN_BROWSER=0'
+            'PORT=8000'
+          ) | Set-Content -Encoding utf8 .env
+          Get-Content .env
+
+      - name: テスト用ライブラリを導入
+        run: py -3 -m pip install -q --disable-pip-version-check -r requirements.txt pytest playwright
+
+      - name: 単体テスト（claude 探索・設定なしの挙動・steps.json と教材の整合・.bat 検査）
+        run: py -3 -m pytest -q tests
+
+      # バックグラウンドのプロセスはステップの終わりで止められるので、起動とスモークは同じステップで行う
+      - name: start.bat を起動してスモークテスト（生成→実行→プロキシ経由トレース→質問→学習ログ、Edge で画面）
+        run: |
+          Start-Process py -ArgumentList '-3','ci/fake_llm.py','9100' -NoNewWindow `
+            -RedirectStandardOutput fake_llm.log -RedirectStandardError fake_llm.err.log
+          # venv 作成・requirements 導入・app.py 起動まで start.bat の本物の手順
+          New-Item -ItemType File empty.txt | Out-Null
+          Start-Process cmd.exe -ArgumentList '/c','start.bat' -NoNewWindow `
+            -RedirectStandardInput empty.txt -RedirectStandardOutput start.log -RedirectStandardError start.err.log
+          py -3 ci/smoke.py --base http://127.0.0.1:8000 --wait 400 --browser msedge
+
+      - name: ログ
+        if: always()
+        run: |
+          foreach ($f in 'start.log','start.err.log','fake_llm.log','fake_llm.err.log') {
+            if (Test-Path $f) { "===== $f"; Get-Content $f -Tail 80 }
+          }
+
+      - name: 画面のスクリーンショット
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshot
+          path: ci-screenshot.png
+          if-no-files-found: ignore

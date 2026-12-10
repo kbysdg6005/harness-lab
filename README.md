@@ -30,3 +30,9 @@
 
 ## 注意
 生成コードは自分のPCの権限でそのまま実行される。中身を見てから実行する（これ自体がステップ2-3の題材）。
+
+## CI（GitHub Actions）
+push と PR のたびに `windows-latest` で、PC で動かす前に分かる不具合を確認する（実キーは使わない）。
+- `ci/check_bat.py`：.bat が ASCII のみ・CRLF・行末 `^` なし（日本語や行継続で cmd が壊れた件の回帰テスト）
+- `start.bat` を本当に起動（venv 作成 → requirements 導入 → app.py）し、`ci/fake_llm.py`（ダミーLLM）と `ci/fake_claude.py`（ダミー claude、.cmd 経由）に向けて `ci/smoke.py` を流す：生成 → 実行 → プロキシ経由トレース → 質問パネル → 学習ログ、Edge で画面を開いて JS エラーなしで 生成→実行 が通るか
+- `tests/`（pytest）：claude 探索（CLAUDE_PATH なし・よくある置き場所）、steps.json と教材の整合
