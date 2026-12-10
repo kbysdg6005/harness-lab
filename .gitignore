@@ -4,3 +4,7 @@ venv/
 workspace/
 __pycache__/
 *.pyc
+learning-log.md
+.pytest_cache/
+ci-screenshot.png
+*.log
