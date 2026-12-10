@@ -492,6 +492,44 @@ function hookSelection(doc, root) {
   });
 }
 
+// ---------- 音声入力（Chrome の Web Speech API。押している間だけ） ----------
+function setupMic() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const btn = $("#micBtn"), input = $("#askInput");
+  if (!SR) return;  // 非対応ブラウザではボタンを出さない
+  btn.hidden = false;
+  let rec = null, holding = false, base = "", finalText = "";
+  const show = (interim = "") => { input.value = base + finalText + interim; autoGrow(); };
+  const begin = () => {
+    rec = new SR();
+    rec.lang = "ja-JP"; rec.continuous = true; rec.interimResults = true;
+    rec.onresult = (e) => {
+      let interim = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (e.results[i].isFinal) finalText += e.results[i][0].transcript;
+        else interim += e.results[i][0].transcript;
+      }
+      show(interim);
+    };
+    rec.onerror = (e) => { if (e.error === "not-allowed") { holding = false; alertAsk("マイクの使用が許可されていません（アドレスバー左のアイコンから許可）"); } };
+    rec.onend = () => { if (holding) begin(); else { show(); btn.setAttribute("aria-pressed", "false"); } };  // 無音で切れても押している間は再開
+    rec.start();
+  };
+  const start = (e) => {
+    e.preventDefault();
+    if (holding) return;
+    holding = true; base = input.value ? input.value.replace(/\s*$/, " ") : ""; finalText = "";
+    btn.setAttribute("aria-pressed", "true");
+    begin();
+  };
+  const stop = () => { if (!holding) return; holding = false; rec?.stop(); input.focus(); };
+  btn.addEventListener("pointerdown", start);
+  btn.addEventListener("pointerup", stop);
+  btn.addEventListener("pointerleave", stop);
+  btn.addEventListener("keydown", (e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) start(e); });
+  btn.addEventListener("keyup", (e) => { if (e.key === " " || e.key === "Enter") stop(); });
+}
+
 // ---------- 学習ログ ----------
 async function openLog() {
   const rows = (await api("/api/log")).filter((r) => r.step === S.step.id);
@@ -553,6 +591,7 @@ function bind() {
   hookSelection(document, $("#trace"));
   hookSelection(document, $("#output"));
 
+  setupMic();
   $("#logBtn").onclick = openLog;
   $("#logForm").addEventListener("submit", saveLog);
 }

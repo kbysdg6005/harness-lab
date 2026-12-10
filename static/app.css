@@ -168,3 +168,8 @@ dialog textarea { display: block; width: 100%; margin-top: 3px; border: 1px soli
 .log-past .row b { color: var(--quiet); font-weight: 400; margin-right: 6px; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+
+/* 音声入力：押している間だけ聞き取る */
+button.mic { padding: 6px 9px; color: var(--ink2); }
+button.mic[aria-pressed="true"] { background: var(--err); border-color: var(--err); color: #fff; box-shadow: 0 0 0 4px rgb(192 57 43 / .18); animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 7px rgb(192 57 43 / .08); } }

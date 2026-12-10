@@ -37,6 +37,9 @@
       <div class="quote" id="quote" hidden><span id="quoteText"></span><button class="icon small" id="quoteClear" aria-label="引用を外す">×</button></div>
       <form class="ask-form" id="askForm">
         <textarea id="askInput" rows="1" placeholder="質問する（教材・コード・出力・選択中のトレースを添付）" aria-label="質問"></textarea>
+        <button type="button" class="mic" id="micBtn" hidden aria-label="押している間だけ音声入力" title="押している間だけ音声入力（離すと止まる）">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z"/></svg>
+        </button>
         <button class="primary" id="askBtn" type="submit"><span class="spin" aria-hidden="true"></span><span class="txt">送る</span></button>
       </form>
     </div>
