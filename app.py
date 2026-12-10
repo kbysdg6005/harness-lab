@@ -92,6 +92,29 @@ def carry_code(step) -> tuple[str, str]:
     return "", ""
 
 
+def find_claude() -> str | None:
+    """claude コマンドを探す。PATH に無くても Windows のよくある置き場所を見る。.env の CLAUDE_PATH が最優先"""
+    if os.getenv("CLAUDE_PATH"):
+        p = Path(os.path.expandvars(os.getenv("CLAUDE_PATH"))).expanduser()
+        return str(p) if p.exists() else None
+    for name in ("claude", "claude.exe", "claude.cmd"):
+        if hit := shutil.which(name):
+            return hit
+    home = Path.home()
+    env = lambda k: Path(os.environ[k]) if os.getenv(k) else None
+    cands = [
+        home / ".local" / "bin" / "claude.exe",            # ネイティブインストーラ
+        home / ".local" / "bin" / "claude",
+        home / ".claude" / "local" / "claude.cmd",          # 旧ローカルインストール
+        home / ".claude" / "local" / "claude",
+    ]
+    if appdata := env("APPDATA"):
+        cands.append(appdata / "npm" / "claude.cmd")       # npm install -g
+    if local := env("LOCALAPPDATA"):
+        cands += [local / "Programs" / "claude" / "claude.exe", local / "Microsoft" / "WinGet" / "Links" / "claude.exe"]
+    return next((str(c) for c in cands if c.is_file()), None)
+
+
 @app.get("/")
 def index():
     return FileResponse(ROOT / "static" / "index.html")
@@ -104,7 +127,8 @@ def config():
         "base_url": os.getenv("LLM_BASE_URL", ""),
         "model": os.getenv("LLM_MODEL", ""),
         "gen_model": os.getenv("GEN_MODEL") or os.getenv("LLM_MODEL", ""),
-        "ask_available": bool(shutil.which("claude")),
+        "ask_available": bool(find_claude()),
+        "ask_path": find_claude() or "",
         "ask_model": os.getenv("ASK_MODEL", ""),
         "proxy_url": PROXY_URL,
     }
@@ -546,9 +570,9 @@ def clip(s: str, n: int) -> str:
 @app.post("/api/ask")
 async def ask(body: AskIn):
     step = step_or_404(body.step_id)
-    exe = shutil.which("claude")
+    exe = find_claude()
     if not exe:
-        raise HTTPException(400, "claude コマンドが見つかりません（Claude Code をインストールしてログインしてください）")
+        raise HTTPException(400, "claude コマンドが見つかりません。Claude Code を入れてログインするか、.env の CLAUDE_PATH に claude.exe / claude.cmd の場所を書いてください")
     ctx = []
     if not body.session_id:
         ctx.append(f"## 教材（{step['id']} {step['title']}）\n{clip(lesson_text(step['id']), 6000)}")

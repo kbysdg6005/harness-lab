@@ -56,7 +56,7 @@ async function init() {
   }
   const c = S.config, note = $("#configNote");
   if (!c.has_key) { note.textContent = ".env に LLM_API_KEY がありません（生成・実行ができません）"; note.classList.add("warn"); }
-  else note.textContent = `生成 ${c.gen_model}・実行 ${c.model}${c.ask_available ? "" : "・質問パネル：claude が見つかりません"}`;
+  else note.textContent = `生成 ${c.gen_model}・実行 ${c.model}${c.ask_available ? "" : "・質問パネル：claude が見つかりません（.env の CLAUDE_PATH で指定）"}`;
   setMode(S.mode);
   bind();
   const first = store.get("step", S.steps[0].id);
@@ -152,7 +152,7 @@ function jumpTo(line) {
   const pos = lines.slice(0, line).reduce((a, l) => a + l.length + 1, 0);
   ta.focus();
   ta.setSelectionRange(pos, pos + lines[line].length);
-  ta.scrollTop = Math.max(0, line * 19 - ta.clientHeight / 3);
+  ta.scrollTop = Math.max(0, line * 20 - ta.clientHeight / 3);
   syncScroll();
 }
 
@@ -455,7 +455,7 @@ async function ask(e) {
   e?.preventDefault();
   const q = $("#askInput").value.trim(), btn = $("#askBtn");
   if (!q || btn.disabled) return;
-  if (!S.config.ask_available) { alertAsk("claude コマンドが見つかりません。Claude Code をインストールしてログインしてください"); return; }
+  if (!S.config.ask_available) { alertAsk("claude コマンドが見つかりません。PowerShell で `where.exe claude` を実行し、出てきたパスを .env の CLAUDE_PATH に書いて start.bat を再起動してください"); return; }
   openAsk(true);
   const item = { q: S.quote ? `「${S.quote.slice(0, 80)}${S.quote.length > 80 ? "…" : ""}」\n${q}` : q, a: "" };
   S.ask.items.push(item);
