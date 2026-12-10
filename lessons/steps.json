@@ -1,0 +1,53 @@
+[
+  {
+    "id": "0-1",
+    "phase": "フェーズ0 準備",
+    "title": "API疎通",
+    "task": "OpenAI互換APIを1回だけ呼び出す。messages は system と user の2つ。返答本文・finish_reason・トークン使用量（usage）を見出し付きで表示する。リクエストとレスポンスの全体はアプリのトレースに出るので print しなくてよい。",
+    "instruction": "system と user の2メッセージで1回だけ呼び出して、返答本文と finish_reason と usage を表示して",
+    "focus": [
+      "messages の組み立て",
+      "API呼び出し",
+      "レスポンスの読み取り"
+    ],
+    "parts": [
+      "llm",
+      "messages"
+    ],
+    "carry_from": null
+  },
+  {
+    "id": "1-1",
+    "phase": "フェーズ1 最小ループ",
+    "title": "ツール呼び出し",
+    "task": "read_file(path) ツールを1つ定義し、sample.txt の要約を依頼する。1回目の呼び出しで返った tool_calls をPython側で実行し、結果を role=tool のメッセージとして追加して2回目を呼び出し、最終回答を得る。ループは使わず、2回の呼び出しをベタ書きする。進行表示として、呼ばれた関数名と引数を print する。",
+    "instruction": "read_file ツールで sample.txt を読ませて要約させて。1回目と2回目の呼び出しはベタ書きで",
+    "focus": [
+      "ツール定義",
+      "tool_calls の実行",
+      "tool結果の積み方"
+    ],
+    "parts": [
+      "tools",
+      "exec"
+    ],
+    "carry_from": "0-1"
+  },
+  {
+    "id": "1-2",
+    "phase": "フェーズ1 最小ループ",
+    "title": "ループ化",
+    "task": "1-1 を while ループにする。ツールは read_file(path) と run_command(command) の2つ（run_command は subprocess で cmd 実行し、stdout と stderr を返す。出力は4000文字で切る）。tool_calls が無くなったら終了、最大10ターンで強制終了。各ターンの番号と、呼ばれたツールと引数を print する。最後に終了理由（回答完了／ターン上限）を表示する。",
+    "instruction": "1-1 をループ化して run_command も追加して。タスクは『このフォルダのファイル一覧を見て、各ファイルの行数を数えて報告して』",
+    "focus": [
+      "終了条件",
+      "上限チェック",
+      "tool結果の積み方"
+    ],
+    "parts": [
+      "loop",
+      "stop"
+    ],
+    "carry_from": "1-1"
+  }
+]

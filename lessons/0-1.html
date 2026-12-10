@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><link rel="stylesheet" href="lesson.css"></head>
+<body>
+<h1>0-1 API疎通</h1>
+<div class="sub">フェーズ0 準備 ／ 目安 30分〜1時間</div>
+<div class="partsmap" data-step="0-1"></div>
+
+<div class="q">問い：LLMへの入力は、結局のところ何か？
+<small>答えの予想を先に一言メモしてから進む。</small></div>
+
+<h2>全体像</h2>
+<figure>
+<svg viewBox="0 0 640 200" role="img" aria-label="LLMは毎回、messages配列を丸ごと受け取って1つの返答を返す">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a8a84"/></marker></defs>
+  <text x="16" y="24" font-size="14" font-weight="600" fill="#1f1f1c">LLMは毎回、messages配列を丸ごと受け取って返答を1つ返す</text>
+  <rect x="16" y="56" width="180" height="112" rx="8" fill="none" stroke="#8a8a84"/>
+  <text x="106" y="80" text-anchor="middle" font-size="13" font-weight="600" fill="#1f1f1c">あなたのPython</text>
+  <text x="106" y="104" text-anchor="middle" font-size="12" fill="#4a4a46">messages を組み立てる</text>
+  <text x="106" y="124" text-anchor="middle" font-size="12" fill="#4a4a46">HTTP POST で送る</text>
+  <text x="106" y="144" text-anchor="middle" font-size="12" fill="#4a4a46">返答JSONを受け取る</text>
+  <rect x="444" y="56" width="180" height="112" rx="8" fill="#2f6fde" fill-opacity="0.1" stroke="#2f6fde" stroke-width="2"/>
+  <text x="534" y="88" text-anchor="middle" font-size="13" font-weight="600" fill="#1f1f1c">LLM（API）</text>
+  <text x="534" y="112" text-anchor="middle" font-size="12" fill="#4a4a46">記憶を持たない</text>
+  <text x="534" y="132" text-anchor="middle" font-size="12" fill="#4a4a46">続きのテキストを生成</text>
+  <path d="M196 92H444" stroke="#8a8a84" fill="none" marker-end="url(#a)"/>
+  <text x="320" y="84" text-anchor="middle" font-size="12" fill="#4a4a46">model + messages（全履歴）</text>
+  <path d="M444 136H196" stroke="#8a8a84" fill="none" marker-end="url(#a)"/>
+  <text x="320" y="156" text-anchor="middle" font-size="12" fill="#4a4a46">choices[0].message + usage</text>
+</svg>
+<figcaption>「会話を覚えている」ように見えるのは、毎回これまでの履歴を全部送り直しているから。</figcaption>
+</figure>
+
+<h2>リクエストの構造</h2>
+<ul class="tree">
+  <li><span class="k">model</span> <span class="d">— 使うモデル名</span></li>
+  <li><span class="k">messages</span> <span class="d">— 配列。上から順に読まれる</span>
+    <ul>
+      <li><span class="k">system</span> <span class="d">— 役割・ルール。ハーネスが注入する場所</span></li>
+      <li><span class="k">user</span> <span class="d">— 人間の発言</span></li>
+      <li><span class="k">assistant</span> <span class="d">— モデルの過去の返答（ハーネスが積み直す）</span></li>
+      <li><span class="k">tool</span> <span class="d">— ツール実行結果（1-1で登場）</span></li>
+    </ul>
+  </li>
+  <li><span class="k">tools</span> <span class="d">— 使えるツールの定義（1-1で登場）</span></li>
+</ul>
+
+<h2>レスポンスで見るところ</h2>
+<table>
+<tr><th>項目</th><th>意味</th><th>ハーネスにとっての用途</th></tr>
+<tr><td><code>choices[0].message.content</code></td><td>返答本文</td><td>次の messages に assistant として積む</td></tr>
+<tr><td><code>finish_reason</code></td><td>止まった理由（stop / length / tool_calls）</td><td>ループを続けるかの判断材料</td></tr>
+<tr><td><code>usage</code></td><td>入力・出力トークン数</td><td>コンテキスト残量とコストの管理</td></tr>
+</table>
+
+<h2>やること</h2>
+<ol>
+  <li>中央の「生成」を押す（指示はそのままでよい）</li>
+  <li>「実行」（Ctrl+Enter）を押し、右のトレースで「送った messages」と「返ってきた中身」を読む</li>
+  <li>指示を変えて試す：「system を『必ず関西弁で答える』にして」「同じ質問を2回送って、2回目に1回目の返答を assistant として含めて」</li>
+</ol>
+
+<h2>観察ポイント</h2>
+<ul class="check">
+  <li>2回目の呼び出しで、入力トークン数はどう増えたか</li>
+  <li>system を変えるだけで、振る舞いはどこまで変わるか</li>
+</ul>
+
+<h2>完了条件</h2>
+<p>「LLMへの入力は〇〇で、会話の記憶は△△が担っている」を自分の言葉で書ける。</p>
+<p class="note">ヒント：△△ はモデルではない。</p>
+<script src="partsmap.js"></script>
+</body></html>

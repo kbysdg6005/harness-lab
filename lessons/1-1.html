@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><link rel="stylesheet" href="lesson.css"></head>
+<body>
+<h1>1-1 ツール呼び出し</h1>
+<div class="sub">フェーズ1 最小ループ ／ 目安 半日</div>
+<div class="partsmap" data-step="1-1"></div>
+
+<div class="q">問い：モデルはどうやって「ツールを使う」のか？
+<small>モデルが自分でファイルを開いているのか、そうでないのか。</small></div>
+
+<h2>1往復半の流れ</h2>
+<figure>
+<svg viewBox="0 0 640 380" role="img" aria-label="モデルはツールを使いたいというJSONを返すだけで、実行するのはハーネス">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a8a84"/></marker></defs>
+  <text x="16" y="24" font-size="14" font-weight="600" fill="#1f1f1c">モデルは「使いたい」と言うだけ。実行するのはハーネス</text>
+  <rect x="60" y="44" width="160" height="32" rx="8" fill="none" stroke="#8a8a84"/>
+  <text x="140" y="65" text-anchor="middle" font-size="13" font-weight="600" fill="#1f1f1c">ハーネス（Python）</text>
+  <rect x="420" y="44" width="160" height="32" rx="8" fill="#2f6fde" fill-opacity="0.1" stroke="#2f6fde" stroke-width="2"/>
+  <text x="500" y="65" text-anchor="middle" font-size="13" font-weight="600" fill="#1f1f1c">LLM</text>
+  <line x1="140" y1="76" x2="140" y2="360" stroke="#d0d0ca" stroke-dasharray="4 4"/>
+  <line x1="500" y1="76" x2="500" y2="360" stroke="#d0d0ca" stroke-dasharray="4 4"/>
+  <path d="M140 112H500" stroke="#8a8a84" marker-end="url(#a)"/>
+  <text x="320" y="104" text-anchor="middle" font-size="12" fill="#1f1f1c">① messages + tools定義（read_file）</text>
+  <path d="M500 156H140" stroke="#8a8a84" marker-end="url(#a)"/>
+  <text x="320" y="148" text-anchor="middle" font-size="12" fill="#1f1f1c">② tool_calls: read_file({"path":"sample.txt"})</text>
+  <text x="320" y="172" text-anchor="middle" font-size="11.5" fill="#6b6b66">finish_reason = tool_calls ／ 本文は空のことが多い</text>
+  <rect x="40" y="196" width="200" height="56" rx="8" fill="#f2b33d" fill-opacity="0.15" stroke="#d4951c" stroke-width="1.5"/>
+  <text x="140" y="218" text-anchor="middle" font-size="12" font-weight="600" fill="#1f1f1c">③ Pythonが実際に開く</text>
+  <text x="140" y="238" text-anchor="middle" font-size="11.5" fill="#4a4a46">open("sample.txt").read()</text>
+  <path d="M140 284H500" stroke="#8a8a84" marker-end="url(#a)"/>
+  <text x="320" y="276" text-anchor="middle" font-size="12" fill="#1f1f1c">④ messages + assistant(tool_calls) + tool(結果)</text>
+  <path d="M500 328H140" stroke="#8a8a84" marker-end="url(#a)"/>
+  <text x="320" y="320" text-anchor="middle" font-size="12" fill="#1f1f1c">⑤ 最終回答（要約）</text>
+  <text x="320" y="344" text-anchor="middle" font-size="11.5" fill="#6b6b66">finish_reason = stop</text>
+</svg>
+<figcaption>③だけがハーネスの仕事。モデルから見ると、ツール結果は「messagesに増えたテキスト」でしかない。</figcaption>
+</figure>
+
+<h2>ツール定義の構造</h2>
+<ul class="tree">
+  <li><span class="k">tools[ ]</span>
+    <ul>
+      <li><span class="k">type</span>: "function"</li>
+      <li><span class="k">function</span>
+        <ul>
+          <li><span class="k">name</span> <span class="d">— read_file</span></li>
+          <li><span class="k">description</span> <span class="d">— いつ使うかの説明。モデルはこれを読んで判断する</span></li>
+          <li><span class="k">parameters</span> <span class="d">— JSON Schema。引数の形</span></li>
+        </ul>
+      </li>
+    </ul>
+  </li>
+</ul>
+<p class="note">description も parameters も、結局はモデルに渡るテキスト。ツール設計 ≒ プロンプト設計。</p>
+
+<h2>④で積むメッセージ（ここでよく失敗する）</h2>
+<pre>messages = [
+  {"role": "system", ...},
+  {"role": "user", "content": "sample.txt を要約して"},
+  {"role": "assistant", "tool_calls": [{"id": "call_x", ...}]},   ← ②をそのまま積む
+  {"role": "tool", "tool_call_id": "call_x", "content": "（ファイル内容）"}  ← ③の結果
+]</pre>
+
+<h2>やること</h2>
+<ol>
+  <li>「生成」→「実行」。右のトレースの2枚のカードで、messages が何件増えたか（色付きの部分）を読む</li>
+  <li>壊してみる：tool メッセージの <code>tool_call_id</code> を別の値にして実行</li>
+  <li>壊してみる：description を「使ってはいけない」に変えて実行</li>
+  <li>存在しないファイルを要約させる。エラーをどう返すと、モデルはうまく振る舞うか</li>
+</ol>
+
+<h2>観察ポイント</h2>
+<ul class="check">
+  <li>②で返ってきた引数は、文字列（JSON文字列）か、オブジェクトか</li>
+  <li>壊したとき、エラーを出したのはAPIか、モデルの振る舞いか</li>
+</ul>
+
+<h2>完了条件</h2>
+<p>「モデルは〇〇を返すだけで、△△はハーネス側」を説明でき、④の messages を何も見ずに書ける。</p>
+<script src="partsmap.js"></script>
+</body></html>

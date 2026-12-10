@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><link rel="stylesheet" href="lesson.css"></head>
+<body>
+<h1>1-2 ループ化</h1>
+<div class="sub">フェーズ1 最小ループ ／ 目安 半日〜1日</div>
+<div class="partsmap" data-step="1-2"></div>
+
+<div class="q">問い：エージェントはいつ止まるのか？ 止まる判断をしているのは誰か？
+<small>ここで書くループが「ハーネスの骨格」。以降のフェーズは全部ここへの追加になる。</small></div>
+
+<h2>ループの形</h2>
+<figure>
+<svg viewBox="0 0 640 330" role="img" aria-label="tool_callsが無くなるかターン上限で止まる">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a8a84"/></marker></defs>
+  <text x="16" y="24" font-size="14" font-weight="600" fill="#1f1f1c">止めるのはモデルの「もう呼ばない」か、ハーネスの上限</text>
+  <rect x="40" y="56" width="170" height="44" rx="8" fill="none" stroke="#8a8a84"/>
+  <text x="125" y="83" text-anchor="middle" font-size="13" fill="#1f1f1c">LLMを呼ぶ</text>
+  <polygon points="320,50 400,78 320,106 240,78" fill="none" stroke="#8a8a84"/>
+  <text x="320" y="82" text-anchor="middle" font-size="12" fill="#1f1f1c">tool_calls あり？</text>
+  <rect x="440" y="56" width="170" height="44" rx="8" fill="#2f6fde" fill-opacity="0.1" stroke="#2f6fde" stroke-width="2"/>
+  <text x="525" y="83" text-anchor="middle" font-size="13" font-weight="600" fill="#1f1f1c">終了：回答完了</text>
+  <rect x="235" y="150" width="170" height="44" rx="8" fill="none" stroke="#8a8a84"/>
+  <text x="320" y="177" text-anchor="middle" font-size="13" fill="#1f1f1c">ツールを実行</text>
+  <rect x="235" y="226" width="170" height="44" rx="8" fill="none" stroke="#8a8a84"/>
+  <text x="320" y="253" text-anchor="middle" font-size="13" fill="#1f1f1c">結果を messages に追加</text>
+  <polygon points="125,220 195,248 125,276 55,248" fill="none" stroke="#8a8a84"/>
+  <text x="125" y="252" text-anchor="middle" font-size="12" fill="#1f1f1c">上限？</text>
+  <rect x="40" y="296" width="170" height="28" rx="8" fill="#c0392b" fill-opacity="0.08" stroke="#c0392b"/>
+  <text x="125" y="315" text-anchor="middle" font-size="12" fill="#1f1f1c">終了：ターン上限</text>
+  <path d="M210 78H240" stroke="#8a8a84" marker-end="url(#a)"/>
+  <path d="M400 78H440" stroke="#8a8a84" marker-end="url(#a)"/>
+  <text x="420" y="70" text-anchor="middle" font-size="11.5" fill="#6b6b66">なし</text>
+  <path d="M320 106V150" stroke="#8a8a84" marker-end="url(#a)"/>
+  <text x="330" y="132" font-size="11.5" fill="#6b6b66">あり</text>
+  <path d="M320 194V226" stroke="#8a8a84" marker-end="url(#a)"/>
+  <path d="M235 248H195" stroke="#8a8a84" marker-end="url(#a)"/>
+  <path d="M125 220V100" stroke="#8a8a84" marker-end="url(#a)"/>
+  <text x="135" y="164" font-size="11.5" fill="#6b6b66">未満</text>
+  <path d="M125 276V296" stroke="#8a8a84" marker-end="url(#a)"/>
+</svg>
+<figcaption>この図が while ループ1つ分。Claude Code も Cline も、骨格はこれと同じ。</figcaption>
+</figure>
+
+<h2>このステップでハーネスが持つ責務</h2>
+<ul class="tree">
+  <li><span class="k">ループ制御</span>
+    <ul>
+      <li>終了条件 <span class="d">— tool_calls が無い（モデルの判断）</span></li>
+      <li>安全装置 <span class="d">— 最大ターン数（ハーネスの判断）</span></li>
+    </ul>
+  </li>
+  <li><span class="k">ツール実行</span>
+    <ul>
+      <li>ディスパッチ <span class="d">— 関数名から実処理を選ぶ</span></li>
+      <li>エラー処理 <span class="d">— 例外を握りつぶさず、テキストでモデルに返す</span></li>
+      <li>出力の切り詰め <span class="d">— 4000文字で切る（2-2の伏線）</span></li>
+    </ul>
+  </li>
+  <li><span class="k">状態管理</span>
+    <ul>
+      <li>messages <span class="d">— エージェントの全状態はこの配列だけ</span></li>
+    </ul>
+  </li>
+</ul>
+
+<h2>やること</h2>
+<ol>
+  <li>「生成」→「実行」。トレースのカードが1枚ずつ増えるのを見ながら、各ターンで何が呼ばれたかを追う</li>
+  <li>最大ターンを 2 にして、途中で打ち切られる様子を見る</li>
+  <li>run_command のエラー（存在しないコマンド）をモデルに返すと、次のターンでどう動くか</li>
+  <li>同じタスクを3回実行し、ターン数とツールの選び方がぶれるか比べる</li>
+</ol>
+
+<h2>観察ポイント</h2>
+<ul class="check">
+  <li>1回のレスポンスで tool_calls が複数返ることはあるか</li>
+  <li>run_command を持たせた瞬間、何でもできてしまう怖さ（2-3の伏線）</li>
+  <li>ターンごとに messages の件数と入力トークンはどう増えるか（2-1の伏線）</li>
+</ul>
+
+<h2>完了条件</h2>
+<p>約100行のループが動き、「エージェントの正体は〇〇と△△」と言える。</p>
+<p class="note">この時点のコードは、フェーズ2の出発点として保存しておく。</p>
+<script src="partsmap.js"></script>
+</body></html>

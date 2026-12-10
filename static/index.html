@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harness Lab</title>
+<link rel="stylesheet" href="/static/app.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%224%22 fill=%22%232f6fde%22/%3E%3Ctext x=%228%22 y=%2212%22 font-size=%2210%22 text-anchor=%22middle%22 fill=%22white%22 font-family=%22sans-serif%22%3EH%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<header class="top">
+  <div class="brand">Harness Lab</div>
+  <nav class="stepnav" aria-label="ステップ">
+    <button class="icon" id="prevStep" aria-label="前のステップ" title="前のステップ">‹</button>
+    <select id="stepSel" aria-label="ステップを選ぶ"></select>
+    <button class="icon" id="nextStep" aria-label="次のステップ" title="次のステップ">›</button>
+  </nav>
+  <div id="configNote" class="config" role="status"></div>
+  <button id="logBtn" class="ghost">学習ログ</button>
+</header>
+
+<main class="cols">
+  <!-- 左：教材と質問 -->
+  <section class="col col-lesson" aria-label="教材">
+    <iframe id="lesson" title="教材"></iframe>
+    <div class="ask" id="ask" data-open="false">
+      <div class="ask-head">
+        <span class="label">質問</span>
+        <div class="seg" role="radiogroup" aria-label="答え方">
+          <button role="radio" data-mode="socratic" aria-checked="true" title="答えの前に、考える問いを1つ返す">先に問い</button>
+          <button role="radio" data-mode="direct" aria-checked="false">すぐ答える</button>
+        </div>
+        <button class="ghost small" id="askNew" title="会話をリセットして新しく聞く">新しく聞く</button>
+        <button class="icon small" id="askToggle" aria-label="質問パネルを開閉" aria-expanded="false">⌃</button>
+      </div>
+      <div class="ask-log" id="askLog" aria-live="polite"></div>
+      <div class="quote" id="quote" hidden><span id="quoteText"></span><button class="icon small" id="quoteClear" aria-label="引用を外す">×</button></div>
+      <form class="ask-form" id="askForm">
+        <textarea id="askInput" rows="1" placeholder="質問する（教材・コード・出力・選択中のトレースを添付）" aria-label="質問"></textarea>
+        <button class="primary" id="askBtn" type="submit"><span class="spin" aria-hidden="true"></span><span class="txt">送る</span></button>
+      </form>
+    </div>
+  </section>
+
+  <!-- 中央：コードと出力 -->
+  <section class="col col-code" aria-label="コード">
+    <div class="instr">
+      <textarea id="instruction" rows="2" aria-label="生成の指示"></textarea>
+      <div class="instr-bar">
+        <button class="primary" id="genBtn"><span class="spin" aria-hidden="true"></span><span class="txt">生成</span></button>
+        <label class="check"><input type="checkbox" id="withOutput"> 実行結果も渡す</label>
+        <span class="spacer"></span>
+        <button class="ghost small" id="revertBtn" disabled title="生成前の版と入れ替える（もう一度押すと戻る）">直前の版に戻す</button>
+      </div>
+    </div>
+    <div class="code-bar">
+      <div class="focus" id="focusChips" aria-label="注目点"></div>
+      <span class="spacer"></span>
+      <div class="seg" role="radiogroup" aria-label="表示">
+        <button role="radio" data-view="code" aria-checked="true">コード</button>
+        <button role="radio" data-view="diff" aria-checked="false" id="diffTab">差分</button>
+      </div>
+    </div>
+    <div class="editor" id="editor">
+      <div class="gutter" id="gutter" aria-hidden="true"></div>
+      <div class="code-wrap">
+        <pre class="hl" id="hl" aria-hidden="true"></pre>
+        <textarea id="code" spellcheck="false" wrap="off" aria-label="コード" placeholder="「生成」を押すと、ここにコードが流れてきます"></textarea>
+      </div>
+    </div>
+    <div class="diff" id="diff" hidden></div>
+    <div class="run-bar">
+      <button class="run" id="runBtn" title="実行（Ctrl+Enter）"><span class="spin" aria-hidden="true"></span><span class="txt">実行</span><kbd>Ctrl+Enter</kbd></button>
+      <button class="ghost small" id="stopBtn" hidden>停止</button>
+      <span class="run-status" id="runStatus" role="status"></span>
+      <span class="spacer"></span>
+      <button class="fix" id="fixBtn" hidden>実行結果を渡して直す</button>
+    </div>
+    <pre class="output" id="output" aria-label="標準出力" tabindex="0"></pre>
+  </section>
+
+  <!-- 右：トレース -->
+  <section class="col col-trace" aria-label="トレース">
+    <div class="trace-head">
+      <span class="label">トレース</span>
+      <span class="trace-sum" id="traceSum"></span>
+    </div>
+    <div class="trace" id="trace" aria-live="polite"></div>
+  </section>
+</main>
+
+<dialog id="logDlg" aria-labelledby="logTitle">
+  <form method="dialog" id="logForm">
+    <h2 id="logTitle">学習ログ <span id="logStep"></span></h2>
+    <label>起きたこと<textarea id="logHappened" rows="2" required></textarea></label>
+    <label>なぜそうなったか<textarea id="logWhy" rows="2" required></textarea></label>
+    <label>既存ハーネスならどうしているか<textarea id="logExisting" rows="2" required></textarea></label>
+    <div class="dlg-bar">
+      <span class="note">learning-log.md に追記します</span>
+      <span class="spacer"></span>
+      <button value="cancel" class="ghost" formnovalidate>閉じる</button>
+      <button class="primary" id="logSave" value="save">保存</button>
+    </div>
+    <div id="logPast" class="log-past"></div>
+  </form>
+</dialog>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
