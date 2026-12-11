@@ -6,6 +6,7 @@ API：画面と教材の読み込み → 生成 → 実行 → プロキシ経�
 """
 import argparse
 import json
+import os
 import re
 import sys
 import time
@@ -17,6 +18,8 @@ ap.add_argument("--base", default="http://127.0.0.1:8000")
 ap.add_argument("--wait", type=int, default=300, help="サーバー起動を待つ秒数")
 ap.add_argument("--browser", default="", help="msedge / chrome / chromium / 実行ファイルのパス。空なら画面テストを省く")
 ap.add_argument("--no-claude", action="store_true", help="claude が無い前提で確認する")
+ap.add_argument("--logs", default="start.log,start.err.log,fake_llm.err.log",
+                help="起動待ちで時間切れになったとき末尾を表示するログ（カンマ区切り、無いものは飛ばす）")
 A = ap.parse_args()
 BASE = A.base.rstrip("/")
 FAILS = []
@@ -27,6 +30,16 @@ def check(cond, msg):
     if not cond:
         FAILS.append(msg)
     return cond
+
+
+def show_logs(tail=60):
+    for f in filter(None, A.logs.split(",")):
+        if not os.path.exists(f):
+            continue
+        with open(f, encoding="utf-8", errors="replace") as fh:
+            lines = fh.read().splitlines()
+        print(f"===== {f}（末尾 {min(tail, len(lines))} 行）")
+        print("\n".join(lines[-tail:]), flush=True)
 
 
 def req(method, path, body=None, timeout=120):
@@ -60,7 +73,8 @@ while True:
         break
     except Exception as e:
         if time.time() - t0 > A.wait:
-            print(f"FAIL サーバーが {A.wait} 秒以内に起動しませんでした: {e!r}")
+            print(f"FAIL サーバーが {A.wait} 秒以内に起動しませんでした: {e!r}", flush=True)
+            show_logs()
             sys.exit(1)
         time.sleep(2)
 print(f"server up after {time.time() - t0:.0f}s")
